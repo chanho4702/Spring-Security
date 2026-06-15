@@ -1,0 +1,42 @@
+server:
+  port: 8080
+
+spring:
+  thymeleaf:
+    cache: false              # 학습용: 템플릿 수정 즉시 반영
+  data:
+    redis:
+      host: localhost
+      port: 6380          # docker-compose 의 security-redis (호스트 6380 → 컨테이너 6379)
+
+# 우리가 직접 만든 토큰 설정 (TokenProperties 가 읽어감). 4단계 그대로.
+token:
+  # HMAC-SHA256 서명에 쓰는 비밀키(서버만 안다). 길이는 256bit(32바이트) 이상 권장.
+  # 학습용 고정값 — 실무에선 환경변수/Secret Manager로 주입한다.
+  secret: "this-is-a-very-long-demo-secret-key-for-hs256-change-me-please-32+"
+  issuer: "spring-security-lab"
+
+  # ── Access Token: 짧게! 털려도 피해가 이 시간으로 제한된다. ──
+  #    실무는 보통 5~15분. 여기선 '만료 → 자동 갱신'을 눈으로 보려고 30초로 둔다.
+  access-token-validity-seconds: 30
+
+  # ── Refresh Token: 길게. 대신 자주 안 쓰이고, 더 안전한 곳(HttpOnly 쿠키)에 둔다. ──
+  #    실무는 보통 수일~수주. 여기선 10분.
+  refresh-token-validity-seconds: 600
+
+  # Refresh Token을 담아 보내는 쿠키 설정.
+  cookie:
+    name: "REFRESH_TOKEN"
+    # http-only: JS(document.cookie)가 못 읽는다 → XSS로 토큰을 훔칠 수 없다.
+    http-only: true
+    # secure: https에서만 전송. localhost(http) 실습이라 false. ★운영에선 반드시 true
+    secure: false
+    # same-site: 크로스사이트 요청엔 쿠키를 안 붙인다 → CSRF 1차 방어. Strict/Lax/None
+    same-site: "Strict"
+    # path: 이 경로 이하 요청에만 쿠키가 실린다. RT는 /api/auth(갱신/로그아웃)에서만 필요.
+    path: "/api/auth"
+
+logging:
+  level:
+    com.study.springsecurity: DEBUG       # 발급/검증/회전 로그를 눈으로 보기 위해
+    org.springframework.security: DEBUG    # ★5단계: 필터 체인이 요청을 어떻게 처리하는지 들여다보기

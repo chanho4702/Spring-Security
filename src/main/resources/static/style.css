@@ -1,0 +1,150 @@
+:root {
+  --header: #d63384;   /* 빨강 계열 */
+  --payload: #6f42c1;  /* 보라 계열 */
+  --signature: #0d6efd;/* 파랑 계열 */
+  --bg: #f6f7fb;
+  --card: #ffffff;
+  --line: #e3e6ee;
+  --ink: #1f2430;
+  --muted: #6b7280;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.55;
+}
+header {
+  padding: 28px 20px 12px;
+  text-align: center;
+}
+header h1 { margin: 0 0 6px; font-size: 1.7rem; }
+header .sub { margin: 0; color: var(--muted); }
+
+main {
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 16px 20px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px 22px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.03);
+}
+.card h2 { margin: 0 0 6px; font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }
+.step {
+  background: var(--ink); color: #fff; border-radius: 50%;
+  width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: .85rem;
+}
+.hint { color: var(--muted); font-size: .9rem; margin: 6px 0; }
+code { background: #eef0f6; padding: 1px 6px; border-radius: 5px; font-size: .88em; }
+
+.form-row, .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+input {
+  padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: .95rem; min-width: 140px;
+}
+button {
+  padding: 9px 14px; border-radius: 8px; border: 1px solid var(--line);
+  background: #fff; cursor: pointer; font-size: .92rem; transition: .15s;
+}
+button:hover { transform: translateY(-1px); }
+button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+button.ghost { background: #fff; }
+button.mini { padding: 2px 8px; font-size: .8rem; margin-left: 8px; }
+
+.status { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: .9rem;
+  white-space: pre-wrap; display: none; }
+.status:not(:empty) { display: block; }
+.status.ok { background: #e8f6ee; color: #176b3a; border: 1px solid #b7e2c6; }
+.status.err { background: #fdecec; color: #a02020; border: 1px solid #f3c2c2; }
+
+/* 토큰 박스 */
+.token-box { margin: 14px 0; }
+.token-label { font-size: .82rem; color: var(--muted); margin-bottom: 6px; }
+.raw-token {
+  font-family: "Consolas", "D2Coding", monospace;
+  word-break: break-all; background: #0f1117; color: #fff;
+  padding: 14px; border-radius: 10px; font-size: .92rem; line-height: 1.7;
+}
+.t-header { color: #ff7ab2; }
+.t-payload { color: #c7a2ff; }
+.t-signature { color: #6fb1ff; }
+
+.countdown-row { margin: 10px 0 4px; font-size: .92rem; }
+.countdown { font-weight: 700; }
+.countdown.warn { color: #c2410c; }
+.countdown.expired { color: #a02020; }
+
+.three-cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 12px; }
+@media (max-width: 760px) { .three-cols { grid-template-columns: 1fr; } }
+.part { border: 1px solid var(--line); border-radius: 10px; padding: 12px; border-top-width: 4px; }
+.part h3 { margin: 0 0 2px; font-size: 1rem; }
+.part-desc { margin: 0 0 8px; font-size: .78rem; color: var(--muted); min-height: 2.4em; }
+.part-header { border-top-color: var(--header); }
+.part-payload { border-top-color: var(--payload); }
+.part-signature { border-top-color: var(--signature); }
+.part pre {
+  margin: 0; background: #f7f8fc; padding: 10px; border-radius: 8px;
+  font-size: .82rem; white-space: pre-wrap; word-break: break-all; font-family: "Consolas", monospace;
+}
+
+/* 통신 로그 */
+.wire-log { margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.wire-log .empty { color: var(--muted); font-size: .88rem; padding: 8px 0; }
+.wire-entry { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.wire-req, .wire-res { padding: 10px 12px; }
+.wire-req { background: #f7f8fc; border-bottom: 1px dashed var(--line); }
+.wire-entry code { background: transparent; font-weight: 600; }
+.wire-entry pre {
+  margin: 6px 0 0; font-family: "Consolas", monospace; font-size: .8rem;
+  white-space: pre-wrap; word-break: break-all; color: #333;
+}
+.badge { font-size: .68rem; font-weight: 700; padding: 2px 7px; border-radius: 5px; letter-spacing: .03em; }
+.badge-req { background: #e6ebff; color: #2b3a8f; }
+.badge-ok { background: #e8f6ee; color: #176b3a; }
+.badge-err { background: #fdecec; color: #a02020; }
+
+/* ───────── 4단계 추가 ───────── */
+
+/* 제목 옆 태그 */
+.tag { font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  background: #e8f0ff; color: #2b3a8f; }
+.tag-danger { background: #fde2e2; color: #a02020; }
+
+/* 저장위치 탐정: 2열 비교 */
+.two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+@media (max-width: 760px) { .two-cols { grid-template-columns: 1fr; } }
+.store-box { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; border-top-width: 4px; }
+.store-at { border-top-color: var(--signature); }   /* AT = 파랑 */
+.store-rt { border-top-color: #16a34a; }            /* RT = 초록(쿠키) */
+.store-box h3 { margin: 0 0 8px; font-size: 1.02rem; }
+.store-where { font-size: .86rem; margin: 4px 0; }
+.store-peek { margin: 8px 0; background: #0f1117; color: #6fb1ff; padding: 8px 10px;
+  border-radius: 8px; font-size: .78rem; word-break: break-all; font-family: "Consolas", monospace; }
+.store-notes { margin: 8px 0 0; padding-left: 18px; font-size: .82rem; color: #374151; }
+.store-notes li { margin: 4px 0; }
+
+/* 자동갱신 토글 라벨 */
+.switch { display: inline-flex; align-items: center; gap: 6px; font-size: .86rem;
+  color: var(--muted); cursor: pointer; padding: 9px 0; }
+.switch input { min-width: auto; }
+
+/* 재사용 탐지 시나리오 스텝 */
+.steps { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.step-item { border: 1px solid var(--line); border-left-width: 5px; border-radius: 8px; padding: 10px 12px; }
+.step-ok { border-left-color: #16a34a; background: #f3fbf5; }
+.step-bad { border-left-color: #dc2626; background: #fef5f5; }
+.step-title { font-weight: 700; font-size: .92rem; }
+.step-detail { font-size: .86rem; color: #374151; margin-top: 2px; }
+.step-rt { font-size: .76rem; color: var(--muted); margin-top: 4px; }
+.step-rt code { background: #eef0f6; }

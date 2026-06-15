@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spring Security 실습 (5단계)</title>
+    <link rel="stylesheet" th:href="@{/style.css}" href="/style.css">
+</head>
+<body>
+<header>
+    <h1>🛡️ Spring Security 이관 실습 — 인터셉터에서 필터 체인으로</h1>
+    <p class="sub">로드맵 5단계 · 4단계의 <b>직접 만든 Bearer 인터셉터</b>를
+        <b>Spring Security</b>(OncePerRequestFilter · UserDetailsService · Method Security)로 옮깁니다.<br>
+        토큰 회전·재사용 탐지·무효화는 그대로 + <b>권한(Role) 기반 접근</b>이 추가됩니다.</p>
+</header>
+
+<main>
+    <!-- ① 로그인 -->
+    <section class="card">
+        <h2><span class="step">①</span> 로그인 → 토큰 2종 발급 <span class="tag">AuthenticationManager</span></h2>
+        <p class="hint">로그인하면 <code>AuthenticationManager</code>가 인증하고, 서버가
+            <b>Access Token(본문)</b> + <b>Refresh Token(Set-Cookie)</b>을 함께 줍니다.<br>
+            데모 계정: <code>alice / password</code> (ROLE_USER) · <code>admin / admin</code> (ROLE_ADMIN)</p>
+        <div class="form-row">
+            <input id="username" placeholder="아이디" value="alice" autocomplete="off">
+            <input id="password" type="password" placeholder="비밀번호" value="password" autocomplete="off">
+            <button id="loginBtn" class="primary">로그인 (POST /api/auth/login)</button>
+            <button id="signupBtn" class="ghost">회원가입</button>
+        </div>
+        <div id="loginStatus" class="status"></div>
+    </section>
+
+    <!-- ② 어디에 저장됐나 (저장위치 탐정) -->
+    <section class="card" id="storeCard" hidden>
+        <h2><span class="step">②</span> 두 토큰은 어디에 저장됐나? <span class="tag">핵심</span></h2>
+        <p class="hint">같은 로그인 응답인데 두 토큰의 '집'이 다릅니다. 그게 보안 차이를 만듭니다.</p>
+
+        <div class="two-cols">
+            <div class="store-box store-at">
+                <h3>🔑 Access Token</h3>
+                <div class="store-where">집: <b>JS 메모리 변수</b> (<code>state.token</code>)</div>
+                <pre id="atPeek" class="store-peek"></pre>
+                <ul class="store-notes">
+                    <li>요청 시 <code>Authorization: Bearer ...</code> 헤더로 직접 실어 보냄</li>
+                    <li>새로고침하면 사라짐 → RT로 다시 받으면 됨(silent refresh)</li>
+                    <li><b>localStorage에 안 둠</b>: 거기 두면 XSS 스크립트가 읽어감</li>
+                </ul>
+            </div>
+
+            <div class="store-box store-rt">
+                <h3>🍪 Refresh Token</h3>
+                <div class="store-where">집: <b>HttpOnly 쿠키</b> (<code>REFRESH_TOKEN</code>)</div>
+                <div class="store-where">서버가 보내준 지문: <code id="rtFp">-</code>
+                    <span class="hint">(토큰 본체 아님 · 회전하면 바뀜)</span></div>
+                <ul class="store-notes">
+                    <li>브라우저가 자동 보관·첨부 → <b>JS는 값을 못 읽음</b></li>
+                    <li>경로 <code>/api/auth</code> 요청에만 자동으로 붙음(노출 최소화)</li>
+                    <li>SameSite=Strict → 크로스사이트 요청엔 안 붙음(CSRF 방어)</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="btn-row">
+            <button id="stealBtn" class="ghost">🕵️ JS로 쿠키 훔쳐보기 (document.cookie)</button>
+        </div>
+        <div id="stealResult" class="status"></div>
+    </section>
+
+    <!-- ③ Access Token 해부 + 만료 -->
+    <section class="card" id="tokenCard" hidden>
+        <h2><span class="step">③</span> Access Token 해부 &amp; 만료 카운트다운</h2>
+        <div class="token-box">
+            <div class="token-label">AT 원본 (a.b.c) — 이대로 Authorization 헤더에 실림</div>
+            <div id="rawToken" class="raw-token"></div>
+        </div>
+        <div class="countdown-row">
+            AT 만료까지: <span id="countdown" class="countdown">-</span>
+            <span class="hint">(일부러 30초로 짧게 — 털려도 30초. 실무는 5~15분)</span>
+        </div>
+        <div class="three-cols">
+            <div class="part part-header">
+                <h3>Header</h3><p class="part-desc">서명 알고리즘</p>
+                <pre id="decodedHeader"></pre>
+            </div>
+            <div class="part part-payload">
+                <h3>Payload</h3><p class="part-desc">클레임 — <b>role</b>이 권한, <b>jti</b>가 블랙리스트의 열쇠</p>
+                <pre id="decodedPayload"></pre>
+            </div>
+            <div class="part part-signature">
+                <h3>Signature</h3><p class="part-desc">서버만 만드는 도장</p>
+                <pre id="signatureNote">비밀키로 다시 계산해
+일치하는지 '검증'.
+1글자만 바뀌어도 실패.</pre>
+            </div>
+        </div>
+    </section>
+
+    <!-- ④ 보호 API 호출 + 회전 -->
+    <section class="card" id="callCard" hidden>
+        <h2><span class="step">④</span> 보호된 API 호출 &amp; 토큰 회전 <span class="tag">JwtAuthenticationFilter</span></h2>
+        <p class="hint">AT로 <code>/api/me</code>를 호출합니다. 이제 검증은 <b>Spring Security 필터</b>가 하고,
+            통과하면 <code>SecurityContext</code>에 인증 정보가 담깁니다. AT가 만료되면 RT로 새 AT를 받습니다(=회전).</p>
+        <div class="btn-row">
+            <button id="callOk" class="primary">✅ 보호 API 호출 (Bearer AT)</button>
+            <button id="refreshBtn" class="ghost">🔄 토큰 갱신 (POST /api/auth/refresh)</button>
+            <label class="switch">
+                <input type="checkbox" id="autoRefresh"> AT 만료 시 자동 갱신 후 재시도
+            </label>
+        </div>
+        <div id="callResult" class="status"></div>
+        <div id="rotateResult" class="status"></div>
+    </section>
+
+    <!-- ⑤ 권한(Role) 기반 접근 — Method Security (★5단계 추가) -->
+    <section class="card" id="roleCard" hidden>
+        <h2><span class="step">⑤</span> 권한(Role) 기반 접근 <span class="tag">@PreAuthorize</span></h2>
+        <p class="hint"><code>/api/admin</code>은 <code>@PreAuthorize("hasRole('ADMIN')")</code>로 보호됩니다.
+            인증돼도 권한이 모자라면 <b>403 Forbidden</b>(AccessDeniedHandler)으로 막힙니다.<br>
+            <b>alice</b>로 호출 → 403 / <b>admin</b>으로 로그인 후 호출 → 200. (401과 403의 차이를 비교해 보세요)</p>
+        <div class="btn-row">
+            <button id="adminBtn" class="ghost">🔐 관리자 전용 API 호출 (GET /api/admin)</button>
+        </div>
+        <div id="adminResult" class="status"></div>
+    </section>
+
+    <!-- ⑥ 재사용 탐지 시뮬레이션 -->
+    <section class="card" id="reuseCard" hidden>
+        <h2><span class="step">⑥</span> 재사용 탐지 시뮬레이션 <span class="tag tag-danger">공격</span></h2>
+        <p class="hint">RT는 HttpOnly라 JS가 '옛 토큰 재사용'을 직접 못 합니다. 그래서 서버가 공격 시나리오를
+            처음부터 끝까지 대신 보여줍니다(여러분의 실제 세션은 안 건드림).</p>
+        <div class="btn-row">
+            <button id="reuseBtn" class="ghost">🚨 탈취 → 재사용 시나리오 실행 (POST /api/auth/demo/reuse)</button>
+        </div>
+        <div id="reuseSteps" class="steps"></div>
+    </section>
+
+    <!-- ⑦ 로그아웃 & 무효화 확인 -->
+    <section class="card" id="logoutCard" hidden>
+        <h2><span class="step">⑦</span> 로그아웃 = 진짜 무효화</h2>
+        <p class="hint">로그아웃은 ⓐ RT 패밀리 폐기 + ⓑ <b>현재 AT를 블랙리스트에 등록</b>합니다.
+            그래서 <b>아직 안 만료된 AT</b>라도 즉시 거절됩니다(REVOKED).</p>
+        <div class="btn-row">
+            <button id="logoutBtn" class="primary">🚪 로그아웃 (POST /api/auth/logout)</button>
+            <button id="afterLogoutCall" class="ghost">로그아웃한 AT로 /api/me 호출</button>
+            <button id="afterLogoutRefresh" class="ghost">폐기된 RT로 갱신 시도</button>
+        </div>
+        <div id="logoutResult" class="status"></div>
+    </section>
+
+    <!-- ⑧ 통신 로그 -->
+    <section class="card">
+        <h2><span class="step">⑧</span> 통신 로그 (실제로 오간 내용)</h2>
+        <p class="hint">요청/응답을 그대로 기록합니다. Set-Cookie는 <b>HttpOnly라 JS가 못 읽어</b> 로그에 안 보입니다(정상).
+            <button id="clearLog" class="mini">지우기</button>
+        </p>
+        <div id="wireLog" class="wire-log"><div class="empty">아직 통신 기록이 없습니다.</div></div>
+    </section>
+</main>
+
+<script th:src="@{/app.js}" src="/app.js"></script>
+</body>
+</html>

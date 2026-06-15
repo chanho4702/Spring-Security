@@ -1,0 +1,74 @@
+### Spring Security 실습 (5단계) — IntelliJ HTTP Client
+### ★ RT는 HttpOnly 쿠키로 오간다. IntelliJ HTTP Client는 쿠키를 자동 보관/첨부하므로
+###   login 후 refresh/logout 요청에 RT 쿠키가 자동으로 실린다.
+
+@host = http://localhost:8080
+
+### 1) 회원가입 (선택) — 가입은 ROLE_USER
+POST {{host}}/api/auth/signup
+Content-Type: application/json
+
+{ "username": "bob", "password": "password" }
+
+### 2) alice 로그인 (ROLE_USER) → AT(본문) + RT(Set-Cookie). AT를 변수로 저장.
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "alice", "password": "password" }
+
+> {% client.global.set("at", response.body.accessToken); %}
+
+### 3) 보호된 API — AT를 Authorization 헤더로 (JwtAuthenticationFilter가 검증)
+GET {{host}}/api/me
+Authorization: Bearer {{at}}
+
+### 4) ★ Method Security — alice(USER)로 관리자 API 호출 → 403 Forbidden (AccessDeniedHandler)
+GET {{host}}/api/admin
+Authorization: Bearer {{at}}
+
+### 5) admin 로그인 (ROLE_ADMIN) → admin AT 저장
+# @name adminLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "admin" }
+
+> {% client.global.set("adminAt", response.body.accessToken); %}
+
+### 6) ★ admin(ADMIN)로 관리자 API 호출 → 200 OK (@PreAuthorize 통과)
+GET {{host}}/api/admin
+Authorization: Bearer {{adminAt}}
+
+### 7) 토큰 갱신(회전) — 쿠키의 RT 사용. 새 AT 저장.
+# @name refresh
+POST {{host}}/api/auth/refresh
+
+> {% client.global.set("at", response.body.accessToken); %}
+
+### 8) 재사용 탐지 시뮬레이션 (서버가 단계별로 시연)
+POST {{host}}/api/auth/demo/reuse
+
+### 9) 로그아웃 — RT 패밀리 무효화 + 현재 AT 블랙리스트 + 쿠키 삭제
+POST {{host}}/api/auth/logout
+Authorization: Bearer {{at}}
+
+### 10) 로그아웃한 AT로 호출 → 401 REVOKED (만료 전이라도 블랙리스트로 거절)
+GET {{host}}/api/me
+Authorization: Bearer {{at}}
+
+###
+### --- 오류 시나리오 ---
+
+### 인증 없이 보호 API 호출 → 401 REQUIRED (AuthenticationEntryPoint)
+GET {{host}}/api/me
+
+### 위조된 AT (페이로드 임의 변경) → 401 BAD_SIGNATURE
+GET {{host}}/api/me
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9.fakefakefakefake
+
+### 잘못된 비밀번호 로그인 → 401 BAD_CREDENTIALS (AuthenticationManager가 거절)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "alice", "password": "wrong" }

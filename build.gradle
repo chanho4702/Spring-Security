@@ -1,0 +1,54 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.0.6'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.study'
+version = '0.0.1-SNAPSHOT'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(24)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	// 웹(MVC) + 타임리프 화면.
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+	// ★5단계의 핵심: Spring Security 본체.
+	//   4단계까지는 일부러 안 썼다(Bearer 검증을 인터셉터로 '직접' 해보며 흐름을 눈으로 봤다).
+	//   이제 그 직접 구현을 Security의 표준 부품으로 이관한다:
+	//     - 인터셉터(HandlerInterceptor)      → OncePerRequestFilter (필터 체인)
+	//     - 수동 비밀번호 대조                → UserDetailsService + AuthenticationManager
+	//     - request 속성으로 클레임 전달      → SecurityContextHolder(Authentication)
+	//     - 경로 하드코딩 보호                → @PreAuthorize (Method Security) + authorizeHttpRequests
+	//   ※ starter-security 가 spring-security-crypto(BCrypt)도 함께 가져온다 → 별도 의존성 불필요.
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+
+	// JWT 페이로드/헤더 JSON 직렬화 (JwtProvider 에서 직접 사용). 3·4단계 그대로 — JWT는 여전히 '직접' 만든다.
+	implementation 'com.fasterxml.jackson.core:jackson-databind'
+
+	// Refresh Token / 블랙리스트 저장소 (Redis). 4단계 그대로 — 토큰 회전/무효화 메커니즘은 변함없다.
+	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+
+	compileOnly 'org.projectlombok:lombok'
+	annotationProcessor 'org.projectlombok:lombok'
+
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testImplementation 'org.springframework.security:spring-security-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	testCompileOnly 'org.projectlombok:lombok'
+	testAnnotationProcessor 'org.projectlombok:lombok'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
